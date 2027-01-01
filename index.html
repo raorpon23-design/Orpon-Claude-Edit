@@ -1,0 +1,228 @@
+<!doctype html>
+<html lang="bn"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>ORPON AI Video Editor</title>
+<meta name="claude:search" content="A phone-friendly video editor in Bangla. Add video clips, a voiceover and music, arrange them on a timeline, add subtitles, preview in 9:16 or 16:9 and export a video file.">
+<meta name="theme-color" content="#09090d">
+<style>
+:root{color-scheme:dark;--bg:#09090d;--card:#14141c;--tx:#f4f4f7;--mu:#9b9bab;--ac:#7c5cff;--ac2:#e0479e;--ln:#2a2a37;box-sizing:border-box;padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0)}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(900px 400px at 50% -100px,#261a55,transparent),var(--bg);color:var(--tx);font:16px -apple-system,sans-serif}
+main{max-width:520px;margin:auto;padding:14px}
+section{background:var(--card);border:1px solid var(--ln);border-radius:18px;padding:16px;margin-bottom:14px;box-shadow:0 10px 30px #0006}
+header{padding:8px 2px 16px}h1{font-size:24px;margin:0;letter-spacing:1px}header p{margin:4px 0;color:var(--mu)}h2{font-size:17px;margin:0 0 12px}
+label{display:block;margin:10px 0;color:var(--mu);font-size:14px}
+input,select,textarea{font:16px -apple-system,sans-serif;color:var(--tx);background:var(--bg);border:1px solid var(--ln);border-radius:10px;padding:10px;width:100%;margin-top:4px}
+input[type=range]{padding:0;accent-color:var(--ac)}textarea{min-height:130px}
+button{font:600 16px -apple-system,sans-serif;background:var(--ac);color:#fff;border:0;border-radius:12px;padding:12px 15px;margin:6px 4px 0 0}
+button.s{background:#1f1f2a;border:1px solid var(--ln);padding:9px 12px}
+#auto{width:100%;padding:16px;font-size:18px;background:linear-gradient(90deg,var(--ac),var(--ac2))}
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:8px}.stats div{background:var(--bg);border:1px solid var(--ln);border-radius:12px;padding:10px;color:var(--mu);font-size:13px}.stats b{display:block;color:var(--tx);font-size:19px}
+.note{color:var(--mu);font-size:13px}
+.clip{border:1px solid var(--ln);border-radius:12px;padding:10px;margin-bottom:8px;overflow-wrap:anywhere}
+.row{display:flex;gap:8px}.row>*{flex:1}
+video,canvas{max-width:100%;border-radius:12px;background:#000}
+.clip video{height:110px}canvas{display:block;margin:auto;max-height:60vh}
+audio{width:100%}#pool{position:fixed;left:0;bottom:0;width:2px;height:2px;overflow:hidden;opacity:.01;pointer-events:none}
+#msg{color:#c4b5ff;min-height:1.2em}
+</style></head><body><main>
+<header><h1>ORPON <span style="color:var(--ac)">AI</span></h1><p>Video Editor · Phase 1</p></header>
+<section><h2>📊 প্রজেক্ট ড্যাশবোর্ড</h2>
+<label>প্রজেক্টের নাম<input id="pname" value="আমার প্রথম প্রজেক্ট"></label>
+<div class="stats"><div>ভিডিও<b id="sv">0</b></div><div>দৈর্ঘ্য<b id="sd">0s</b></div><div>ভয়েসওভার<b id="so">নেই</b></div><div>মিউজিক<b id="sm">নেই</b></div></div></section>
+<section><h2>১. ফাইল দিন</h2>
+<label>ভিডিও ক্লিপ (কয়েকটি বাছতে পারেন)<input id="vids" type="file" accept="video/*" multiple></label>
+<label>ভয়েসওভার<input id="voice" type="file" accept="audio/*,.m4a,.mp3,.wav"></label><audio id="voiceP" controls></audio>
+<label>ব্যাকগ্রাউন্ড মিউজিক<input id="music" type="file" accept="audio/*,.m4a,.mp3,.wav"></label><audio id="musicP" controls></audio>
+</section>
+<section><h2>২. ফরম্যাট</h2>
+<label>আকার<select id="ratio"><option value="9:16">9:16 (Reels, Shorts)</option><option value="16:9">16:9 (YouTube)</option></select></label>
+<label>লুক<select id="look"><option value="none">আসল রং</option><option value="horror">হরর (অন্ধকার, ঠান্ডা)</option></select></label>
+<button id="auto">✨ Start AI Editing</button><p class="note">Phase 1-এ এখনো AI নেই। এই বাটন নাম অনুযায়ী ক্লিপ সাজায় এবং ভয়েসের দৈর্ঘ্যে মেলায়।</p>
+</section>
+<section><h2>৩. প্রিভিউ ও এক্সপোর্ট</h2>
+<canvas id="cv" width="720" height="1280"></canvas>
+<button id="play">▶ প্রিভিউ</button><button id="exp">⬇ ভিডিও বানাও</button><button class="s" id="stop">■ থামাও</button>
+<p id="msg"></p><div id="out"></div>
+</section>
+<section><h2>৪. টাইমলাইন</h2>
+
+<p id="total"></p><div id="list"></div>
+</section>
+<section><h2>৫. সাবটাইটেল</h2>
+<label>প্রতি লাইনে একটি বাক্য লিখুন, তারপর “সময় বসাও” চাপুন<textarea id="subs" placeholder="রাত তখন দুইটা।&#10;হঠাৎ দরজায় শব্দ হলো।"></textarea></label>
+<button class="s" id="time">⏱ সময় বসাও</button>
+</section>
+<section><h2>৬. সাউন্ড</h2>
+<label>ভয়েস<input id="vv" type="range" min="0" max="1.5" step=".05" value="1"></label>
+<label>মিউজিক<input id="mv" type="range" min="0" max="1" step=".05" value=".2"></label>
+</section>
+<section><h2>এডিটিং প্ল্যান</h2>
+<textarea id="plan" placeholder="“প্ল্যান দেখাও” চাপুন। বদলে “প্রয়োগ করো” চাপতে পারেন।"></textarea>
+<button class="s" id="show">প্ল্যান দেখাও</button><button class="s" id="apply">প্রয়োগ করো</button><button class="s" id="savep">ফাইল সেভ</button>
+</section>
+<div id="pool"></div></main>
+<script>
+const $=id=>document.getElementById(id),cv=$('cv'),g=cv.getContext('2d');
+let clips=[],tl=[],bufs={},ac,run=null,downloads=null;
+if(window.claude&&window.claude.use)window.claude.use('downloads').then(d=>downloads=d).catch(()=>{});
+const say=t=>$('msg').textContent=t,r1=n=>Math.round(n*10)/10;
+const total=()=>tl.reduce((s,c)=>s+c.len,0);
+
+$('vids').onchange=e=>{
+  stop();
+  for(const f of e.target.files){
+    const url=URL.createObjectURL(f),v=document.createElement('video');
+    v.muted=true;v.playsInline=true;v.setAttribute('playsinline','');v.preload='auto';v.src=url;
+    const c={name:f.name,url,v,dur:0};
+    v.onloadedmetadata=()=>{c.dur=v.duration;tl.push({i:clips.indexOf(c),in:0,len:r1(Math.min(c.dur,5))});draw()};
+    v.onerror=()=>say('এই ভিডিও খোলা যায়নি: '+f.name);
+    clips.push(c);$('pool').append(v);v.load();
+  }
+  e.target.value='';
+};
+for(const k of ['voice','music'])$(k).onchange=async e=>{
+  const f=e.target.files[0];if(!f)return;stop();delete bufs[k];
+  $(k+'P').src=URL.createObjectURL(f);
+  try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();
+    bufs[k]=await ac.decodeAudioData(await f.arrayBuffer());say('অডিও তৈরি: '+f.name);sum()}
+  catch(x){say('এই অডিও পড়া যায়নি। M4A বা MP3 দিন।')}
+};
+
+function draw(){
+  const L=$('list');L.textContent='';
+  tl.forEach((s,n)=>{
+    const c=clips[s.i],d=document.createElement('div');d.className='clip';
+    d.innerHTML='<b></b><br><video controls playsinline preload="metadata"></video><div class="row"><label>শুরু (সে.)<input type="number" step=".1" min="0" inputmode="decimal"></label><label>দৈর্ঘ্য (সে.)<input type="number" step=".1" min=".5" inputmode="decimal"></label></div>';
+    d.querySelector('b').textContent=(n+1)+'. '+c.name+' ('+r1(c.dur)+'s)';
+    d.querySelector('video').src=c.url+'#t=0.1';
+    const [a,b]=d.querySelectorAll('input');a.value=s.in;b.value=s.len;
+    const fix=()=>{stop();s.in=Math.max(0,Math.min(+a.value||0,c.dur-.5));s.len=r1(Math.max(.5,Math.min(+b.value||.5,c.dur-s.in)));a.value=s.in=r1(s.in);b.value=s.len;sum()};
+    a.onchange=b.onchange=fix;
+    for(const [t,fn] of [['↑',()=>n&&tl.splice(n-1,0,...tl.splice(n,1))],['↓',()=>tl.splice(n+1,0,...tl.splice(n,1))],['কপি',()=>tl.splice(n,0,{...s})],['বাদ',()=>tl.splice(n,1)]]){
+      const x=document.createElement('button');x.className='s';x.textContent=t;x.onclick=()=>{stop();fn();draw()};d.append(x);
+    }
+    L.append(d);
+  });sum();
+}
+function sum(){$('sv').textContent=clips.length;$('sd').textContent=r1(total())+'s';$('so').textContent=bufs.voice?r1(bufs.voice.duration)+'s':'নেই';$('sm').textContent=bufs.music?'আছে':'নেই';$('total').textContent='মোট: '+r1(total())+' সেকেন্ড'+(bufs.voice?' · ভয়েস: '+r1(bufs.voice.duration)+' সেকেন্ড':'')}
+
+// নাম অনুযায়ী সাজায়, ভয়েস শেষ না হওয়া পর্যন্ত ক্লিপ ঘুরিয়ে বসায়
+$('auto').onclick=()=>{
+  stop();const ok=clips.map((c,i)=>i).filter(i=>clips[i].dur>0).sort((a,b)=>clips[a].name.localeCompare(clips[b].name,undefined,{numeric:true}));
+  if(!ok.length)return say('আগে ভিডিও দিন।');
+  const goal=bufs.voice?bufs.voice.duration:ok.length*4,each=Math.max(2,Math.min(5,goal/ok.length)),used={};
+  tl=[];let t=0,n=0;
+  while(goal-t>.05&&n<200){
+    const i=ok[n++%ok.length],c=clips[i];let start=used[i]||0;if(c.dur-start<1)start=0;
+    const len=Math.min(each,c.dur-start,goal-t);tl.push({i,in:r1(start),len:Math.round(len*100)/100});used[i]=start+len;t+=len;
+  }
+  draw();say('সাজানো হয়েছে। নিচে বদলাতে পারেন।');
+};
+
+const parse=()=>$('subs').value.split('\n').map(l=>l.match(/^\s*([\d.]+)\s*-\s*([\d.]+)\s+(.*)$/)).filter(Boolean).map(m=>({a:+m[1],b:+m[2],t:m[3]}));
+$('time').onclick=()=>{
+  const lines=$('subs').value.split('\n').map(l=>l.replace(/^\s*[\d.]+\s*-\s*[\d.]+\s+/,'').trim()).filter(Boolean);
+  const dur=bufs.voice?bufs.voice.duration:total();if(!lines.length||!dur)return say('বাক্য এবং ভয়েস বা ভিডিও দুটোই দিন।');
+  const all=lines.join('').length;let t=0;
+  $('subs').value=lines.map(l=>{const a=t;t+=dur*l.length/all;return r1(a)+'-'+r1(t)+' '+l}).join('\n');
+};
+
+$('ratio').onchange=()=>{stop();const p=$('ratio').value==='9:16';cv.width=p?720:1280;cv.height=p?1280:720};
+
+function frame(s,t,end,subs){
+  const W=cv.width,H=cv.height,v=clips[s.i].v;
+  g.globalCompositeOperation='source-over';g.globalAlpha=1;g.fillStyle='#000';g.fillRect(0,0,W,H);
+  if(v.videoWidth){const k=Math.max(W/v.videoWidth,H/v.videoHeight),w=v.videoWidth*k,h=v.videoHeight*k;g.drawImage(v,(W-w)/2,(H-h)/2,w,h)}
+  if($('look').value==='horror'){
+    g.globalCompositeOperation='saturation';g.globalAlpha=.55;g.fillStyle='#808080';g.fillRect(0,0,W,H);
+    g.globalCompositeOperation='multiply';g.globalAlpha=1;g.fillStyle='#9fb0c0';g.fillRect(0,0,W,H);
+    g.globalCompositeOperation='source-over';
+    const r=g.createRadialGradient(W/2,H/2,Math.min(W,H)*.35,W/2,H/2,Math.max(W,H)*.65);
+    r.addColorStop(0,'rgba(0,0,0,0)');r.addColorStop(1,'rgba(0,0,0,.8)');g.fillStyle=r;g.fillRect(0,0,W,H);
+  }
+  const fade=Math.max(0,1-Math.min(t-s.start,s.start+s.len-t)/.25);
+  if(fade){g.fillStyle='rgba(0,0,0,'+fade+')';g.fillRect(0,0,W,H)}
+  const sub=subs.find(x=>t>=x.a&&t<x.b);if(!sub)return;
+  g.font='bold 44px "Bangla Sangam MN",sans-serif';g.textAlign='center';g.lineJoin='round';g.lineWidth=9;g.strokeStyle='#000';g.fillStyle='#fff';
+  const lines=[''];for(const w of sub.t.split(' ')){const n=(lines.at(-1)+' '+w).trim();if(g.measureText(n).width>W*.86&&lines.at(-1))lines.push(w);else lines[lines.length-1]=n}
+  lines.forEach((l,n)=>{const y=H*.8+(n-lines.length/2)*62;g.strokeText(l,W/2,y);g.fillText(l,W/2,y)});
+}
+
+async function start(rec){
+  stop();if(!tl.length)return say('আগে ভিডিও দিন।');
+  if(rec&&!(window.MediaRecorder&&cv.captureStream))return say('এই ব্রাউজারে ভিডিও বানানো যায় না। iOS আপডেট করে Safari ব্যবহার করুন।');
+  ac=ac||new (window.AudioContext||window.webkitAudioContext)();ac.resume();
+  const me={nodes:[],cur:-1};run=me;
+  let t0=0;const end=total(),subs=parse(),segs=tl.map(s=>{const o={...s,start:t0};t0+=s.len;return o});
+  const dest=ac.createMediaStreamDestination();
+  const seek=s=>{const v=clips[s.i].v;v.pause();v.currentTime=s.in};
+  seek(segs[0]);await new Promise(r=>setTimeout(r,600));if(run!==me)return;
+  for(const [k,id,loop] of [['voice','vv',false],['music','mv',true]])if(bufs[k]){
+    const n=ac.createBufferSource(),gn=ac.createGain();n.buffer=bufs[k];n.loop=loop;gn.gain.value=+$(id).value;
+    n.connect(gn);gn.connect(dest);gn.connect(ac.destination);me.nodes.push(n);
+  }
+  if(rec){
+    const stream=new MediaStream([...cv.captureStream(30).getVideoTracks(),...dest.stream.getAudioTracks()]);
+    const type=['video/mp4','video/webm'].find(m=>MediaRecorder.isTypeSupported(m));
+    const mr=new MediaRecorder(stream,{...(type&&{mimeType:type}),videoBitsPerSecond:6e6}),parts=[];
+    mr.ondataavailable=e=>e.data.size&&parts.push(e.data);
+    mr.onstop=()=>{if(!me.done)return;result(new Blob(parts,{type:mr.mimeType}))};
+    me.mr=mr;mr.start(1000);
+    try{me.lock=await navigator.wakeLock.request('screen')}catch(e){}
+  }
+  const begin=ac.currentTime;me.nodes.forEach(n=>n.start());
+  (function tick(){
+    if(run!==me)return;
+    const t=ac.currentTime-begin;
+    if(t>=end){me.done=true;stop();say(rec?'ভিডিও তৈরি হয়েছে ✅':'প্রিভিউ শেষ।');return}
+    let n=segs.findIndex(s=>t<s.start+s.len);if(n<0)n=segs.length-1;
+    const s=segs[n],v=clips[s.i].v;
+    if(n!==me.cur){
+      if(me.cur>=0){const p=segs[me.cur];if(p.i!==s.i)clips[p.i].v.pause()}
+      me.cur=n;if(Math.abs(v.currentTime-s.in)>.3)v.currentTime=s.in;
+      v.play().catch(()=>say('ভিডিও চালানো যায়নি।'));
+      const next=segs[n+1];if(next&&next.i!==s.i)seek(next);
+    }
+    frame(s,t,end,subs);
+    say((rec?'বানানো হচ্ছে, স্ক্রিন খোলা রাখুন… ':'প্রিভিউ… ')+Math.floor(t)+' / '+Math.ceil(end)+'s');
+    requestAnimationFrame(tick);
+  })();
+}
+function stop(){
+  const r=run;if(!r)return;run=null;
+  r.nodes.forEach(n=>{try{n.stop()}catch(e){}});clips.forEach(c=>c.v.pause());
+  if(r.mr&&r.mr.state!=='inactive')r.mr.stop();
+  if(r.lock)r.lock.release();
+}
+async function save(filename,data){
+  try{
+    if(downloads){await downloads.save({filename,data});say('সেভ করা হয়েছে।')}
+    else{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data]));a.download=filename;a.click()}
+  }catch(e){say('সেভ হয়নি ('+(e.code||e.message)+')। আবার চেষ্টা করুন।')}
+}
+function result(blob){
+  const o=$('out'),v=document.createElement('video'),b=document.createElement('button');
+  o.textContent='';v.controls=true;v.playsInline=true;v.src=URL.createObjectURL(blob);
+  const ext=blob.type.includes('mp4')?'mp4':'webm';
+  b.textContent='💾 '+ext.toUpperCase()+' সেভ করুন';b.onclick=()=>save(($('pname').value.trim().replace(/[\\/:*?"<>|]/g,'')||'orpon')+'-'+Date.now()+'.'+ext,blob);
+  o.append(v,b);
+}
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&run){stop();say('অ্যাপ থেকে বের হওয়ায় থেমে গেছে। আবার চালান।')}});
+try{$('pname').value=localStorage.getItem('orponName')||$('pname').value}catch(e){}
+$('pname').oninput=()=>{try{localStorage.setItem('orponName',$('pname').value)}catch(e){}};
+$('play').onclick=()=>start(false);$('exp').onclick=()=>start(true);$('stop').onclick=()=>{stop();say('থামানো হলো।')};
+
+const plan=()=>JSON.stringify({ratio:$('ratio').value,look:$('look').value,voice:+$('vv').value,music:+$('mv').value,
+  timeline:tl.map(s=>({clip:clips[s.i].name,start:s.in,length:s.len})),subtitles:parse()},null,1);
+$('show').onclick=()=>$('plan').value=plan();
+$('savep').onclick=()=>save('orpon-plan.json',plan());
+$('apply').onclick=()=>{
+  try{const p=JSON.parse($('plan').value);
+    const next=p.timeline.map(x=>{const i=clips.findIndex(c=>c.name===x.clip);if(i<0)throw Error('ক্লিপ নেই: '+x.clip);
+      const a=Math.max(0,Math.min(+x.start||0,clips[i].dur-.1));return{i,in:a,len:Math.max(.1,Math.min(+x.length||1,clips[i].dur-a))}});
+    stop();tl=next;$('ratio').value=p.ratio==='16:9'?'16:9':'9:16';$('ratio').onchange();
+    $('look').value=p.look==='none'?'none':'horror';$('vv').value=p.voice;$('mv').value=p.music;
+    $('subs').value=(p.subtitles||[]).map(s=>s.a+'-'+s.b+' '+s.t).join('\n');draw();say('প্ল্যান প্রয়োগ হয়েছে।');
+  }catch(e){say('প্ল্যানে ভুল: '+e.message)}
+};
+</script></body></html>
